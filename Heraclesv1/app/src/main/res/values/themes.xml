@@ -1,8 +1,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.HeraclesV1" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+    <!--
+      Heracles is a dark-only, landscape control surface. The window theme just
+      dresses the system chrome before Compose takes over (see HeraclesTheme).
+    -->
+    <style name="Base.Theme.HeraclesV1" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/navy_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <style name="Theme.HeraclesV1" parent="Base.Theme.HeraclesV1" />

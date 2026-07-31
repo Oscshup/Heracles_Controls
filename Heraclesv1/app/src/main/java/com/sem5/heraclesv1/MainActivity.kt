@@ -1,130 +1,91 @@
 package com.sem5.heraclesv1
 
 import android.Manifest
-import android.app.AlertDialog
-import android.bluetooth.BluetoothDevice
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.HapticFeedbackConstants
-import android.view.View
-import android.widget.Button
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.sem5.heraclesv1.control.HeraclesState
+import com.sem5.heraclesv1.ui.HeraclesApp
+import com.sem5.heraclesv1.ui.theme.HeraclesTheme
 
-class MainActivity : AppCompatActivity() {
+/**
+ * Compose entry point. Owns the [HeraclesState] (so it can be torn down cleanly)
+ * and brokers the Bluetooth runtime-permission dance on behalf of the UI.
+ */
+class MainActivity : ComponentActivity() {
 
-    private lateinit var bt: BluetoothController
-    private lateinit var statusText: TextView
-    private lateinit var statusDot: TextView
-    private lateinit var lastCmdText: TextView
+    private lateinit var state: HeraclesState
+    private var pendingReady: (() -> Unit)? = null
 
     private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        if (results.all { it.value }) showDeviceChooser()
-        else toast("Bluetooth permissions denied")
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val ready = pendingReady
+        pendingReady = null
+        if (result.values.all { it }) ready?.invoke() else toast("Bluetooth permission denied")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        supportActionBar?.hide()          // full dark screen, no title bar
-        setContentView(R.layout.activity_main)
-
-        bt = BluetoothController(this)
-        statusText  = findViewById(R.id.statusText)
-        statusDot   = findViewById(R.id.statusDot)
-        lastCmdText = findViewById(R.id.lastCmdText)
-
-        findViewById<Button>(R.id.connectButton).setOnClickListener { onConnectClicked() }
-
-        bindCommand(R.id.standButton,   "S", "STAND")
-        bindCommand(R.id.sitButton,     "D", "LAY DOWN")
-        bindCommand(R.id.forwardButton, "F", "FORWARD")
-        bindCommand(R.id.backButton,    "B", "BACKWARD")
-        bindCommand(R.id.leftButton,    "L", "LEFT")
-        bindCommand(R.id.rightButton,   "R", "RIGHT")
-        bindCommand(R.id.stopButton,    "X", "STOP")
-
-        setStatus(false, "Not connected")
-    }
-
-    /** Hook a button up to a command char, with haptic feedback. */
-    private fun bindCommand(viewId: Int, cmd: String, label: String) {
-        findViewById<Button>(viewId).setOnClickListener { v ->
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            send(cmd, label)
+        enableEdgeToEdge()
+        hideSystemBars()
+        state = HeraclesState(this)
+        setContent {
+            HeraclesTheme {
+                HeraclesApp(state = state, ensureBluetooth = ::ensureBluetooth)
+            }
         }
     }
 
-    private fun onConnectClicked() {
-        if (!bt.isBluetoothReady()) {
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Re-assert immersive full screen after dialogs / the permission sheet.
+        if (hasFocus) hideSystemBars()
+    }
+
+    /** Immersive-sticky: use the whole panel, swipe an edge to reveal the bars. */
+    private fun hideSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** Verify the radio is on and the runtime permissions are held, then run [onReady]. */
+    private fun ensureBluetooth(onReady: () -> Unit) {
+        if (!state.bluetoothReady()) {
             toast("Turn on Bluetooth first")
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val needed = arrayOf(
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_SCAN
+                Manifest.permission.BLUETOOTH_SCAN,
             )
             val missing = needed.filter {
                 ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
             }
             if (missing.isNotEmpty()) {
+                pendingReady = onReady
                 permissionLauncher.launch(missing.toTypedArray())
                 return
             }
         }
-        showDeviceChooser()
+        onReady()
     }
 
-    private fun showDeviceChooser() {
-        val devices: List<BluetoothDevice> = bt.pairedDevices()
-        if (devices.isEmpty()) {
-            toast("No paired devices. Pair HC-06 in Bluetooth settings first.")
-            return
-        }
-        val names = devices.map { it.name ?: it.address }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Select device")
-            .setItems(names) { _, which -> connectTo(devices[which]) }
-            .show()
-    }
-
-    private fun connectTo(device: BluetoothDevice) {
-        setStatus(false, "Connecting to ${device.name}...")
-        statusDot.setTextColor(Color.parseColor("#FFB020"))   // amber while connecting
-        bt.connect(device) { success, error ->
-            if (success) setStatus(true, "Connected · ${device.name}")
-            else setStatus(false, "Failed: $error")
-        }
-    }
-
-    private fun setStatus(connected: Boolean, msg: String) {
-        statusText.text = msg
-        statusDot.setTextColor(
-            Color.parseColor(if (connected) "#00E5A0" else "#FF3B4E")
-        )
-    }
-
-    private fun send(cmd: String, label: String) {
-        if (!bt.isConnected()) {
-            toast("Not connected")
-            return
-        }
-        bt.sendCommand("<$cmd>")
-        lastCmdText.text = "last sent:  $cmd   ·   $label"
-    }
-
-    private fun toast(msg: String) =
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     override fun onDestroy() {
         super.onDestroy()
-        bt.disconnect()
+        state.dispose()
     }
 }

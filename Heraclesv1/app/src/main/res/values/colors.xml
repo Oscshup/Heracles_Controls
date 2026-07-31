@@ -2,4 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Heracles: deep-navy window background, matches Compose `background` token. -->
+    <color name="navy_background">#FF0A1120</color>
 </resources>
