@@ -34,6 +34,12 @@ class HeraclesState(context: Context) {
 
     private val bt = BluetoothController(context.applicationContext)
 
+    init {
+        // The controller drops the link on its own when the collar powers off or
+        // moves out of range; reflect that as "Link lost".
+        bt.onConnectionLost = { onLinkLost() }
+    }
+
     // ── connection ────────────────────────────────────────────────
     var link by mutableStateOf(LinkState.Idle); private set
     var deviceName by mutableStateOf<String?>(null); private set
@@ -110,6 +116,13 @@ class HeraclesState(context: Context) {
         bt.disconnect()
         link = LinkState.Idle
         deviceName = null
+        lastDrive = null
+    }
+
+    /** Fired by [BluetoothController] when an established link drops unexpectedly. */
+    private fun onLinkLost() {
+        if (link == LinkState.Idle) return // already torn down explicitly
+        link = LinkState.Lost
         lastDrive = null
     }
 
