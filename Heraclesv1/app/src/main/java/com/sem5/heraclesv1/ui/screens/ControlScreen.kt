@@ -20,11 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -152,7 +152,7 @@ private fun ActionRow(state: HeraclesState, onOpenLink: () -> Unit) {
         QuickAction("Sit", Icons.Rounded.AccessibilityNew) { state.sit() }
         QuickAction("Speak", Icons.Rounded.Campaign) { state.macro("Speak") }
         LinkPill(state, Modifier.weight(1f), onOpenLink)
-        QuickAction("Paw", Icons.Rounded.Pets) { state.macro("Paw") }
+        QuickAction("Rest", Icons.Rounded.Bedtime) { state.posture("Rest", 'Z') }
         QuickAction(
             "Mark", Icons.Rounded.Flag,
             container = BronzeContainer, content = OnBronzeContainer,
