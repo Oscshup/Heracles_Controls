@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sem5.heraclesv1.BluetoothController
@@ -13,206 +12,252 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.random.Random
-
-enum class LinkState { Idle, Connecting, Linked, Weak, Lost }
-
-enum class Gait(val label: String) { Stand("Stand"), Walk("Walk"), Trot("Trot"), Bound("Bound") }
-
-data class PairedDevice(val name: String, val address: String, val device: BluetoothDevice)
 
 /**
- * Single source of truth for the control app. Wraps the existing
- * [BluetoothController] (HC-06 Bluetooth Classic, write-only SPP) and turns the
- * rich twin-stick UI into the robot's discrete single-char command protocol.
+ * Single source of truth for the controller app.
  *
- * The HC-06 link only carries outbound commands, so battery / RSSI / thermals /
- * servo telemetry are simulated ([sim]) purely to animate the dashboards — they
- * are demo data, not readings from the dog.
+ * Wraps [BluetoothController] (HC-06, Bluetooth Classic SPP, write-only). Because
+ * the link is Classic and not BLE, there is no RSSI / latency / packet-loss data
+ * to show, so those parts of the design are left out rather than filled with
+ * numbers the radio cannot produce.
  */
 class HeraclesState(context: Context) {
 
     private val bt = BluetoothController(context.applicationContext)
 
     init {
-        // The controller drops the link on its own when the collar powers off or
-        // moves out of range; reflect that as "Link lost".
         bt.onConnectionLost = { onLinkLost() }
     }
 
-    // ── connection ────────────────────────────────────────────────
-    var link by mutableStateOf(LinkState.Idle); private set
+    // ── navigation ────────────────────────────────────────────────
+    var page by mutableStateOf(Page.Controller)
+    var tricksSheetOpen by mutableStateOf(false); private set
+
+    fun go(target: Page) {
+        page = target
+        tricksSheetOpen = false
+    }
+
+    fun openTricksSheet() { tricksSheetOpen = true }
+    fun closeTricksSheet() { tricksSheetOpen = false }
+
+    // ── link ──────────────────────────────────────────────────────
+    var link by mutableStateOf(LinkState.Lost); private set
     var deviceName by mutableStateOf<String?>(null); private set
+    var deviceAddress by mutableStateOf<String?>(null); private set
+    var pendingAddress by mutableStateOf<String?>(null); private set
     var lastError by mutableStateOf<String?>(null); private set
-    var devices by mutableStateOf<List<PairedDevice>>(emptyList()); private set
+    var devices by mutableStateOf<List<BtDevice>>(emptyList()); private set
+    var uptimeSec by mutableIntStateOf(0); private set
+    var attempts by mutableIntStateOf(0); private set
 
-    // ── vitals ────────────────────────────────────────────────────
-    // The HC-06 link is write-only, so Heracles doesn't actually report any of
-    // these back yet. `demo` fills the dashboards with simulated values (clearly
-    // badged) for previewing; turn it off to see the true state. As you add a
-    // read path on the robot + BluetoothController, flip the matching `reports*`
-    // flag on and feed the real value in — the UI will then show it as live.
-    var demo by mutableStateOf(true)
-    var reportsBattery by mutableStateOf(false)
-    var reportsSignal by mutableStateOf(false)
-    var reportsThermals by mutableStateOf(false)
-    var reportsServos by mutableStateOf(false)
-    var rssi by mutableIntStateOf(-54); private set
-    var latency by mutableIntStateOf(24); private set
-    var battery by mutableIntStateOf(68); private set
+    val isLive: Boolean get() = link == LinkState.Linked
 
-    // A metric is shown only when connected AND either the firmware reports it or
-    // demo mode is on. `isDemo(reports)` says the shown value is simulated, not real.
-    fun available(reports: Boolean): Boolean = isLive && (reports || demo)
-    fun isDemo(reports: Boolean): Boolean = demo && !reports
-
-    // ── control ───────────────────────────────────────────────────
-    var gait by mutableStateOf(Gait.Walk); private set
-    var facing by mutableFloatStateOf(0f)          // dog-preview heading, degrees
-    var awake by mutableStateOf(true); private set
-    var lastCommand by mutableStateOf<String?>(null); private set
-    private var lastDrive: Char? = null
-
-    // ── settings / calibration ────────────────────────────────────
-    // geo-fence · voice commands · obstacle stop · haptics
-    val switches = mutableStateListOf(true, false, true, true)
-    var maxSpeed by mutableFloatStateOf(0.70f)     // 0..1  → capTxt = *2.4 m/s
-    var deadzone by mutableFloatStateOf(0.12f)     // 0..0.30 normalized
-    var calibrated by mutableStateOf(false); private set
-
-    // ── labours (basic postures) ──────────────────────────────────
-    var lastPosture by mutableStateOf<String?>(null); private set
-
-    val isLive: Boolean get() = link == LinkState.Linked || link == LinkState.Weak
-
-    // ── bluetooth passthrough ─────────────────────────────────────
     fun bluetoothReady(): Boolean = bt.isBluetoothReady()
 
     fun refreshDevices() {
         devices = try {
-            bt.pairedDevices().map { PairedDevice(it.name ?: it.address, it.address, it) }
+            bt.pairedDevices().map { d ->
+                val name = d.name ?: d.address
+                BtDevice(name, d.address, supported = isCollar(name))
+            }
         } catch (_: SecurityException) {
             emptyList()
         }
     }
 
-    fun connect(target: PairedDevice) {
+    private fun isCollar(name: String): Boolean {
+        val n = name.uppercase()
+        return n.contains("HERACLES") || n.startsWith("HC-")
+    }
+
+    private fun rawDevice(address: String): BluetoothDevice? =
+        try {
+            bt.pairedDevices().firstOrNull { it.address == address }
+        } catch (_: SecurityException) {
+            null
+        }
+
+    fun connect(device: BtDevice) {
+        val raw = rawDevice(device.address) ?: return
         lastError = null
+        attempts += 1
         link = LinkState.Connecting
-        deviceName = target.name
-        bt.connect(target.device) { ok, err ->
+        pendingAddress = device.address
+        bt.connect(raw) { ok, err ->
+            pendingAddress = null
             if (ok) {
                 link = LinkState.Linked
-                rssi = -56
+                deviceName = device.name
+                deviceAddress = device.address
+                uptimeSec = 0
             } else {
-                link = LinkState.Idle
-                deviceName = null
+                link = LinkState.Lost
                 lastError = err ?: "Connection failed"
             }
         }
     }
 
-    fun dropLink() {
-        bt.disconnect()
-        link = LinkState.Idle
-        deviceName = null
-        lastDrive = null
+    /** Reconnect to the collar we were last on, else the first supported paired device. */
+    fun reconnect() {
+        if (link == LinkState.Connecting) return
+        val target = devices.firstOrNull { it.address == deviceAddress }
+            ?: devices.firstOrNull { it.supported }
+            ?: return
+        connect(target)
     }
 
-    /** Fired by [BluetoothController] when an established link drops unexpectedly. */
-    private fun onLinkLost() {
-        if (link == LinkState.Idle) return // already torn down explicitly
+    fun disconnect() {
+        bt.disconnect()
         link = LinkState.Lost
+        pendingAddress = null
         lastDrive = null
+        uptimeSec = 0
+    }
+
+    private fun onLinkLost() {
+        if (link == LinkState.Lost) return
+        link = LinkState.Lost
+        pendingAddress = null
+        lastDrive = null
+        uptimeSec = 0
     }
 
     fun dispose() = bt.disconnect()
 
+    // ── control ───────────────────────────────────────────────────
+    var walk by mutableStateOf(StickVector.Zero); private set
+    var turn by mutableStateOf(StickVector.Zero); private set
+    var yawDeg by mutableFloatStateOf(0f); private set
+    var posture by mutableStateOf(Posture.Stand); private set
+
+    val walkDeadzone = 0.12f
+    val turnDeadzone = 0.15f
+    val maxSpeed = 1.6f
+
+    val speed: Float get() = (if (walk.magnitude < walkDeadzone) 0f else walk.magnitude) * maxSpeed
+    val aiming: Boolean get() = isLive && turn.magnitude >= turnDeadzone
+    val facingDeg: Float get() = ((yawDeg % 360f) + 360f) % 360f
+    val aimDeg: Float get() = if (aiming) turn.headingDeg else facingDeg
+
+    fun onWalk(v: StickVector) { walk = v; pushDrive() }
+    fun onTurn(v: StickVector) { turn = v; pushDrive() }
+
+    /** Touching a stick while not standing stands Heracles up first. */
+    fun onStickPressed() {
+        if (posture != Posture.Stand) applyPosture(Posture.Stand)
+    }
+
+    private fun applyPosture(p: Posture) {
+        posture = p
+        val cmd = when (p) {
+            Posture.Stand -> 'S'
+            Posture.Sit -> 'T'
+            Posture.Lie -> 'D'
+            Posture.Rest -> 'Z'
+        }
+        sendCommand(cmd)
+    }
+
+    /** Point-to-turn: step yaw toward the aim heading, max 6 degrees per 60 ms tick. */
+    fun stepYaw() {
+        if (!aiming) return
+        val target = turn.headingDeg
+        val delta = ((target - yawDeg + 540f) % 360f) - 180f
+        if (abs(delta) < 0.6f) return
+        yawDeg += max(-6f, min(6f, delta))
+    }
+
+    fun spin() { yawDeg += 360f }
+
     // ── command layer ─────────────────────────────────────────────
-    /** Wrap + transmit a single command char, matching the firmware protocol: `<S>`. */
-    fun send(cmd: Char, label: String) {
+    private var lastDrive: Char? = null
+    var lastCommand by mutableStateOf<String?>(null); private set
+
+    /** Wrap and transmit one char, matching the firmware frame protocol. */
+    fun sendCommand(cmd: Char) {
         if (!isLive) return
-        bt.sendCommand("<$cmd>")
-        lastCommand = "$cmd · $label"
+        bt.sendCommand("<" + cmd + ">")
+        lastCommand = cmd.toString()
     }
 
     /**
-     * Fold the two sticks into the robot's discrete command set and transmit
-     * only when the intent changes, so a continuous drag doesn't flood the link.
-     * Left stick = translate (forward/back); right stick = turn (point to turn).
+     * Fold both sticks into the discrete command set the robot understands, and
+     * transmit only on change. The handoff suggests streaming at 20 Hz, but this
+     * firmware blocks during a movement and the link runs at 9600 baud, so
+     * send-on-change is used instead.
      */
-    fun drive(left: StickVector, right: StickVector) {
-        val dz = deadzone
-        val lm = left.magnitude
-        val rm = right.magnitude
+    private fun pushDrive() {
+        if (!isLive) return
+        val w = walk
+        val t = turn
         val intent: Char = when {
-            lm > dz && abs(left.y) >= abs(left.x) -> if (left.y < 0f) 'F' else 'B'
-            rm > dz && abs(right.x) >= abs(right.y) -> if (right.x < 0f) 'L' else 'R'
-            lm > dz && abs(left.x) > abs(left.y) -> if (left.x < 0f) 'L' else 'R'
+            w.magnitude > walkDeadzone && abs(w.y) >= abs(w.x) -> if (w.y < 0f) 'F' else 'B'
+            t.magnitude > turnDeadzone && abs(t.x) >= abs(t.y) -> if (t.x < 0f) 'L' else 'R'
+            w.magnitude > walkDeadzone && abs(w.x) > abs(w.y) -> if (w.x < 0f) 'L' else 'R'
             else -> 'X'
         }
         if (intent != lastDrive) {
             lastDrive = intent
-            send(intent, driveLabel(intent))
+            sendCommand(intent)
         }
     }
 
-    private fun driveLabel(c: Char): String = when (c) {
-        'F' -> "FORWARD"; 'B' -> "BACKWARD"; 'L' -> "LEFT"; 'R' -> "RIGHT"; else -> "STOP"
-    }
+    // ── tricks ────────────────────────────────────────────────────
+    var runningTrick by mutableStateOf<Int?>(null); private set
+    var trickProgress by mutableFloatStateOf(0f); private set
 
-    fun selectGait(g: Gait) {
-        gait = g
-        if (g == Gait.Stand) send('S', "STAND")
-    }
-
-    fun sit() = send('D', "LAY DOWN")
-
-    fun emergencyStop() {
-        lastDrive = 'X'
-        send('X', "EMERGENCY STOP")
-    }
-
-    fun toggleAwake() {
-        awake = !awake
-        if (awake) send('S', "AWAKEN") else send('D', "REST")
-    }
-
-    /** Quick action / macro with no dedicated firmware char yet — logged, not transmitted. */
-    fun macro(label: String) {
-        lastCommand = "$label · macro"
-    }
-
-    fun toggleSwitch(i: Int) {
-        switches[i] = !switches[i]
-    }
-
-    fun toggleCalibrated() {
-        calibrated = !calibrated
-    }
+    val runningTrickName: String? get() = runningTrick?.let { Tricks[it].name }
+    val trickRunning: Boolean get() = runningTrick != null && trickProgress < 1f
 
     /**
-     * Send one of the basic postures. Stand/Lay down use the firmware's existing
-     * `S`/`D`; Sit/Rest use new chars (`T`/`Z`) — handle those on the robot, or
-     * repoint them at `D` in the Labours screen's posture list.
+     * Dispatch a trick. The progress bar is an estimate: the HC-06 link is
+     * write-only, so the robot cannot acknowledge or report real progress.
      */
-    fun posture(name: String, cmd: Char) {
-        lastPosture = name
-        send(cmd, name.uppercase())
+    fun runTrick(trick: Trick) {
+        if (!isLive) return
+        sendCommand(trick.cmd)
+        if (trick.spins) spin()
+        runningTrick = trick.index
+        trickProgress = 0f
     }
 
-    // ── simulated telemetry loop (driven from a LaunchedEffect) ────
-    suspend fun runTelemetry() {
+    fun stopTrick() {
+        runningTrick = null
+        trickProgress = 0f
+    }
+
+    private fun finishTrick() {
+        val t = runningTrick?.let { Tricks[it] } ?: return
+        t.posture?.let { posture = it }
+    }
+
+    // ── background loops, driven from LaunchedEffects ─────────────
+    suspend fun runYawLoop() {
         while (true) {
-            delay(1300)
-            if (!demo || !isLive) continue
-            val r = max(-92, min(-42, rssi + ((Random.nextFloat() - 0.5f) * 7f).roundToIntSafe()))
-            rssi = r
-            latency = (18 + Random.nextFloat() * 16f).toInt()
-            link = if (r < -80) LinkState.Weak else LinkState.Linked
-            if (Random.nextFloat() < 0.12f && battery > 1) battery -= 1
+            delay(60)
+            stepYaw()
+        }
+    }
+
+    suspend fun runUptimeLoop() {
+        while (true) {
+            delay(1000)
+            if (isLive) uptimeSec += 1
+        }
+    }
+
+    suspend fun runTrickProgress() {
+        while (true) {
+            delay(80)
+            if (runningTrick == null || trickProgress >= 1f) continue
+            val p = trickProgress + 0.08f
+            if (p >= 1f) {
+                trickProgress = 1f
+                finishTrick()
+            } else {
+                trickProgress = p
+            }
         }
     }
 }
-
-private fun Float.roundToIntSafe(): Int = Math.round(this)

@@ -7,7 +7,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-/** Bronze-on-navy, dark only. Mirrors the design's darkColorScheme() handoff. */
 private val HeraclesColors = darkColorScheme(
     primary = Bronze,
     onPrimary = OnBronze,
@@ -17,7 +16,7 @@ private val HeraclesColors = darkColorScheme(
     onSecondary = OnBronze,
     secondaryContainer = BronzeContainer,
     onSecondaryContainer = OnBronzeContainer,
-    tertiary = Bronze,
+    tertiary = BronzeLight,
     onTertiary = OnBronze,
     background = NavyBackground,
     onBackground = OnNavy,
@@ -31,20 +30,21 @@ private val HeraclesColors = darkColorScheme(
     surfaceContainerHigh = NavyContainerHigh,
     surfaceContainerHighest = NavyContainerHigh,
     outline = OutlineBlue,
-    outlineVariant = OutlineDim,
+    outlineVariant = OutlineVariantBlue,
     error = ErrorRose,
     onError = OnBronze,
     errorContainer = ErrorContainerNavy,
     onErrorContainer = ErrorRose,
+    scrim = ScrimNavy,
 )
 
-// Shape scale from the handoff: sm 12 · md 16 · lg 20 · full 999.
+// Radii: 8 charts · 12 icon tiles · 14 stat tiles · 16 buttons/rows/chips · 18 cards · 24 sheet
 private val HeraclesShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @Composable

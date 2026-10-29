@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&display=block" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #080d18; }
+      #root {
+        position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #080d18;
+        font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; color: #e6ebf5;
+      }
+      .clip { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .ms {
+        font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; line-height: 1;
+        letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap;
+        direction: ltr; font-feature-settings: "liga"; -webkit-font-feature-settings: "liga";
+        -webkit-font-smoothing: antialiased; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+      }
+
+      /* ── background: HUD glow, dot grid, bronze corner brackets (design 1b) ── */
+      .hud { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 112%, #152341 0%, #080d18 62%); }
+      .hudWarm { position: absolute; inset: 0; background: radial-gradient(55% 45% at 50% 104%, rgba(224, 177, 92, 0.16) 0%, rgba(224, 177, 92, 0) 70%); }
+      .dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(35, 52, 90, 0.9) 1.5px, transparent 1.6px); background-size: 30px 30px; opacity: 0.45; }
+      .brk { position: absolute; width: 70px; height: 70px; border-color: #5c4a25; border-style: solid; }
+      .brk.tl { left: 46px; top: 46px; border-width: 3px 0 0 3px; border-radius: 18px 0 0 0; }
+      .brk.br { right: 46px; bottom: 46px; border-width: 0 3px 3px 0; border-radius: 0 0 18px 0; }
+
+      /* ── wordmark ── */
+      .over { position: absolute; left: 0; right: 0; top: 366px; text-align: center; font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 26px; letter-spacing: 0.36em; padding-left: 0.36em; color: #8394b4; }
+      .wordBox { position: absolute; left: 0; right: 0; top: 440px; height: 200px; }
+      .word {
+        position: absolute; left: 0; right: 0; top: 0; text-align: center; font-family: "Cinzel", serif; font-weight: 700;
+        font-size: 172px; line-height: 200px; letter-spacing: 0.12em; padding-left: 0.12em; color: #e0b15c;
+        text-shadow: 0 0 38px rgba(224, 177, 92, 0.32), 0 6px 24px rgba(0, 0, 0, 0.5);
+      }
+      .glowWrap { position: absolute; left: 50%; top: 50%; width: 1200px; height: 420px; margin-left: -600px; margin-top: -210px; }
+      .glowCore { position: absolute; inset: 0; background: radial-gradient(50% 50% at 50% 50%, rgba(224, 177, 92, 0.3) 0%, rgba(224, 177, 92, 0.1) 45%, rgba(224, 177, 92, 0) 72%); }
+      .rule { position: absolute; left: 50%; top: 664px; width: 420px; height: 2px; margin-left: -210px; background: linear-gradient(90deg, rgba(224, 177, 92, 0), #e0b15c 50%, rgba(224, 177, 92, 0)); }
+
+      /* ── captions ── */
+      .cap { position: absolute; left: 0; right: 0; top: 92px; text-align: center; font-family: "Cinzel", serif; font-weight: 600; font-size: 46px; line-height: 60px; letter-spacing: 0.05em; color: #e6ebf5; }
+      .cap b { color: #e0b15c; font-weight: 700; }
+      .capPair { display: flex; justify-content: center; }
+
+      /* ── phone ── */
+      .device {
+        position: absolute; left: 210px; top: 205px; width: 1500px; height: 712px; border-radius: 58px; background: #05070c;
+        border: 10px solid #14161c; padding: 14px; box-shadow: 0 44px 100px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.035);
+      }
+      .screen { position: relative; width: 1452px; height: 664px; border-radius: 44px; overflow: hidden; background: #0b1224; }
+
+      /* nav rail (HeraclesApp) */
+      .rail { position: absolute; left: 0; top: 0; width: 124px; height: 664px; background: #0b1224; }
+      .railSel { position: absolute; left: 19px; top: 30px; width: 86px; height: 50px; border-radius: 25px; background: #e0b15c; }
+      .ri { position: absolute; left: 0; width: 124px; height: 100px; }
+      .riIco { position: absolute; left: 46px; top: 15px; font-size: 32px; width: 32px; height: 32px; text-align: center; }
+      .riIco.d { color: #a2b0cc; }
+      .riIco.h { color: #2e2004; }
+      .riLbl { position: absolute; left: 0; right: 0; top: 66px; text-align: center; font-size: 16px; line-height: 20px; }
+      .riLbl.d { color: #a2b0cc; font-weight: 500; }
+      .riLbl.h { color: #e6ebf5; font-weight: 600; }
+
+      .content { position: absolute; left: 124px; top: 0; width: 1328px; height: 664px; }
+      .scr { position: absolute; left: 0; top: 0; width: 1328px; height: 664px; }
+      .col { position: absolute; }
+      .tap { position: absolute; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); }
+
+      /* Link screen (LinkScreen.kt) */
+      .lTitle { font-family: "Cinzel", serif; font-weight: 700; font-size: 31px; line-height: 40px; color: #e6ebf5; }
+      .lSub { margin-top: 4px; font-size: 18px; line-height: 24px; color: #a2b0cc; }
+      .orbPanel { position: absolute; left: 0; top: 86px; width: 560px; height: 430px; border-radius: 30px; background: #0a1120; border: 1.5px solid #22314f; overflow: hidden; }
+      .ring { position: absolute; left: 160px; top: 55px; width: 240px; height: 240px; border-radius: 50%; border: 2px solid #e0b15c; }
+      .state { position: absolute; inset: 0; }
+      .orb { position: absolute; left: 207px; top: 102px; width: 146px; height: 146px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid; }
+      .orb .ms { font-size: 64px; }
+      .stTxt { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; }
+      .stT { font-size: 22px; line-height: 28px; font-weight: 600; }
+      .stS { margin-top: 4px; font-family: "IBM Plex Mono", monospace; font-size: 17px; line-height: 22px; color: #a2b0cc; }
+      .btnRow { position: absolute; left: 0; top: 532px; width: 560px; height: 76px; }
+      .btnP { position: absolute; left: 0; top: 0; width: 344px; height: 76px; border-radius: 24px; background: #e0b15c; }
+      .btnLbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #2e2004; font-weight: 600; font-size: 21px; }
+      .btnLbl .ms { font-size: 30px; }
+      .btnD { position: absolute; right: 0; top: 0; width: 200px; height: 76px; border-radius: 24px; border: 1.5px solid #2b3b5e; display: flex; align-items: center; justify-content: center; gap: 9px; color: #a2b0cc; font-weight: 600; font-size: 19px; }
+      .btnD .ms { font-size: 28px; }
+      .devHead { position: absolute; left: 0; top: 0; width: 672px; height: 30px; }
+      .secLbl { position: absolute; left: 0; top: 4px; font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: 0.18em; color: #a2b0cc; }
+      .refresh { position: absolute; right: 6px; top: 2px; display: flex; align-items: center; gap: 6px; color: #e0b15c; font-family: "IBM Plex Mono", monospace; font-size: 16px; }
+      .refresh .ms { font-size: 22px; }
+      .row { position: absolute; left: 0; width: 672px; height: 100px; border-radius: 26px; background: #121b31; border: 1.5px solid #22314f; }
+      .rowIn { position: absolute; inset: 0; display: flex; align-items: center; gap: 18px; padding: 0 22px; }
+      .icoBox { width: 62px; height: 62px; border-radius: 19px; background: #0a1120; display: flex; align-items: center; justify-content: center; flex: none; }
+      .icoBox .ms { font-size: 34px; }
+      .rowTxt { flex: 1; }
+      .rowN { font-size: 21px; line-height: 27px; font-weight: 600; color: #e6ebf5; }
+      .rowS { font-family: "IBM Plex Mono", monospace; font-size: 16px; line-height: 22px; color: #a2b0cc; }
+      .rowR { font-family: "IBM Plex Mono", monospace; font-size: 17px; }
+      .rowLinked { position: absolute; inset: -1.5px; border-radius: 26px; background: #242835; border: 1.5px solid #4a3712; }
+      .hint { position: absolute; left: 0; top: 484px; width: 672px; height: 124px; border-radius: 26px; background: #121b31; border: 1.5px solid #22314f; display: flex; gap: 16px; padding: 22px 24px; }
+      .hint .ms { font-size: 30px; color: #e0b15c; flex: none; }
+      .hintT { font-size: 20px; line-height: 26px; font-weight: 600; color: #e0b15c; }
+      .hintB { margin-top: 4px; font-size: 17px; line-height: 24px; color: #a2b0cc; }
+
+      /* Control screen (ControlScreen.kt, design 1c) */
+      .qa { position: absolute; top: 22px; height: 70px; width: 150px; border-radius: 22px; background: #121b31; border: 1.5px solid #2b3b5e; display: flex; align-items: center; justify-content: center; gap: 10px; color: #e6ebf5; font-weight: 600; font-size: 19px; }
+      .qa .ms { font-size: 29px; color: rgba(230, 235, 245, 0.85); }
+      .qa.mark { background: #4a3712; color: #f7e2b4; }
+      .qa.mark .ms { color: rgba(247, 226, 180, 0.85); }
+      .pill { position: absolute; left: 360px; top: 22px; width: 608px; height: 70px; border-radius: 35px; background: #1b2338; border: 1.5px solid #4a3712; display: flex; align-items: center; gap: 14px; padding: 0 24px; }
+      .pill .ms { font-size: 30px; color: #e0b15c; }
+      .pillT { font-size: 20px; line-height: 24px; font-weight: 600; color: #e0b15c; }
+      .pillS { font-size: 15.5px; line-height: 20px; color: #a2b0cc; }
+      .pillR { margin-left: auto; font-family: "IBM Plex Mono", monospace; font-size: 17px; color: #a2b0cc; }
+      .stick { position: absolute; width: 294px; height: 294px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #16203a, #0a1120 74%); border: 1.5px solid #2b3b5e; }
+      .guide { position: absolute; left: 32px; top: 32px; width: 230px; height: 230px; border-radius: 50%; border: 1.5px dashed #1f2c49; }
+      .knob { position: absolute; left: 89px; top: 89px; width: 116px; height: 116px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+      .knobL { background: linear-gradient(180deg, #e0b15c, #a87c34); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.4); }
+      .knobR { background: linear-gradient(180deg, #2b3b5e, #16203a); border: 1.5px solid #3d4f77; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); }
+      .knob .ms { font-size: 40px; }
+      .finger { position: absolute; left: 18px; top: 18px; width: 80px; height: 80px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.42); }
+      .stickCap { position: absolute; width: 300px; text-align: center; font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 16px; letter-spacing: 0.08em; color: #8394b4; }
+      .stageRing { position: absolute; left: 512px; top: 185px; width: 304px; height: 304px; }
+      .r1 { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #1c2743; }
+      .r2 { position: absolute; left: 32px; top: 32px; width: 240px; height: 240px; border-radius: 50%; border: 1.5px solid #18233f; }
+      .tickWrap { position: absolute; inset: 0; }
+      .tick { position: absolute; left: 150px; top: 6px; width: 4px; height: 32px; border-radius: 2px; background: #e0b15c; box-shadow: 0 0 12px rgba(224, 177, 92, 0.6); }
+      .dog { position: absolute; left: 99px; top: 86px; width: 106px; height: 131px; }
+      .torso { position: absolute; left: 24px; top: 26px; width: 58px; height: 83px; border-radius: 24px; background: #1e2c49; border: 1.5px solid rgba(224, 177, 92, 0.5); }
+      .head { position: absolute; left: 37px; top: 0; width: 32px; height: 30px; border-radius: 13px; background: #e0b15c; }
+      .paw { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #93a3c0; }
+      .gait { position: absolute; left: 408px; top: 509px; width: 512px; height: 56px; border-radius: 28px; background: #0a1120; border: 1.5px solid #2b3b5e; }
+      .gaitInd { position: absolute; left: 5px; top: 4px; width: 123px; height: 46px; border-radius: 23px; background: #e0b15c; }
+      .gSeg { position: absolute; top: 4px; width: 123px; height: 46px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 18px; }
+      .gSeg.d { color: #a2b0cc; }
+      .gSeg.h { color: #2e2004; }
+
+      /* Postures screen (LaboursScreen.kt) */
+      .pHead { position: absolute; left: 36px; top: 26px; }
+      .pTitle { font-family: "Cinzel", serif; font-weight: 700; font-size: 31px; line-height: 40px; color: #e6ebf5; }
+      .pSub { font-size: 18px; line-height: 24px; color: #a2b0cc; }
+      .pcard { position: absolute; top: 108px; width: 299px; height: 412px; border-radius: 32px; background: #121b31; border: 1.5px solid #22314f; }
+      .pIn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .pIn .ms { font-size: 70px; color: #a2b0cc; }
+      .pName { margin-top: 20px; font-size: 26px; line-height: 32px; font-weight: 600; color: #e6ebf5; }
+      .pCmd { margin-top: 8px; font-family: "IBM Plex Mono", monospace; font-size: 18px; color: #8394b4; }
+      .pSel { position: absolute; inset: -1.5px; border-radius: 32px; background: #242835; border: 1.5px solid #4a3712; }
+      .pSel .pIn .ms { color: #e0b15c; }
+      .pFoot { position: absolute; left: 36px; top: 540px; width: 1256px; height: 76px; border-radius: 26px; background: #121b31; border: 1.5px solid #22314f; display: flex; align-items: center; gap: 14px; padding: 0 24px; }
+      .pFoot .ms { font-size: 28px; color: #e0b15c; }
+      .pFootT { font-size: 20px; font-weight: 600; color: #e6ebf5; }
+      .pFootR { margin-left: auto; font-family: "IBM Plex Mono", monospace; font-size: 17px; color: #a2b0cc; }
+
+      /* ── the truth ── */
+      .s5line { position: absolute; left: 0; right: 0; top: 360px; text-align: center; font-family: "Cinzel", serif; font-weight: 600; font-size: 66px; line-height: 84px; letter-spacing: 0.04em; color: #e6ebf5; }
+      .tokRow { position: absolute; left: 0; right: 0; top: 520px; display: flex; justify-content: center; gap: 90px; }
+      .tokGroup { display: flex; flex-direction: column; align-items: center; }
+      .toks { display: flex; gap: 26px; }
+      .tok { font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 78px; line-height: 96px; color: #e0b15c; text-shadow: 0 0 26px rgba(224, 177, 92, 0.35); }
+      .tokLbl { margin-top: 14px; font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 20px; letter-spacing: 0.34em; padding-left: 0.34em; color: #8394b4; text-transform: uppercase; }
+      .endCard { position: absolute; inset: 0; }
+      .endTag { position: absolute; left: 0; right: 0; top: 668px; text-align: center; font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: 0.04em; color: #a2b0cc; }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-wx9m" id="root" data-composition-id="main" data-start="0" data-duration="22" data-width="1920" data-height="1080">
+      <!-- ═══ BACKGROUND ═══ -->
+      <div data-hf-id="hf-spe5" id="bg" class="clip" data-start="0" data-duration="22" data-track-index="0">
+        <div data-hf-id="hf-cnyb" class="hud"></div>
+        <div data-hf-id="hf-kz82" id="hudWarm" class="hudWarm"></div>
+        <div data-hf-id="hf-zx1w" class="dots"></div>
+        <div data-hf-id="hf-j8jx" class="brk tl"></div>
+        <div data-hf-id="hf-p1xx" class="brk br"></div>
+      </div>
+
+      <!-- ═══ SCENE 1 — THE TITLE ═══ -->
+      <div data-hf-id="hf-4z17" id="s1" class="clip" data-start="0" data-duration="3.7" data-track-index="1">
+        <div data-hf-id="hf-g8lu" id="s1over" class="over">QUADRUPED · MK II</div>
+        <div data-hf-id="hf-ba9v" class="wordBox">
+          <div data-hf-id="hf-ida7" id="glowWrap1" class="glowWrap"><div data-hf-id="hf-xil3" id="glowCore1" class="glowCore"></div></div>
+          <div data-hf-id="hf-7vii" id="word1" class="word">HERACLES</div>
+        </div>
+        <div data-hf-id="hf-djvb" id="rule1" class="rule"></div>
+      </div>
+
+      <!-- ═══ CAPTIONS (scenes 2–4) ═══ -->
+      <div data-hf-id="hf-sosh" id="caps" class="clip" data-start="3.27" data-duration="13.93" data-track-index="2">
+        <div data-hf-id="hf-kl2x" id="cap1" class="cap">Summon the <b data-hf-id="hf-nc68">collar</b>.</div>
+        <div data-hf-id="hf-qd8s" class="cap capPair">
+          <span data-hf-id="hf-u0k6" id="cap2a">Left stick <b data-hf-id="hf-hqbd">walks</b>.</span><span data-hf-id="hf-aqil" id="cap2b">&#160;&#160;·&#160;&#160;Right stick <b data-hf-id="hf-27za">points</b>.</span>
+        </div>
+        <div data-hf-id="hf-htja" id="cap4" class="cap">Command a <b data-hf-id="hf-p0ff">posture</b>.</div>
+      </div>
+
+      <!-- ═══ THE PHONE (scenes 2–4) ═══ -->
+      <div data-hf-id="hf-dgcy" id="phoneClip" class="clip" data-start="3.27" data-duration="14.13" data-track-index="3">
+        <div data-hf-id="hf-rbcy" id="device" class="device">
+          <div data-hf-id="hf-cdmk" class="screen">
+            <!-- nav rail -->
+            <div data-hf-id="hf-qzq8" class="rail">
+              <div data-hf-id="hf-5x7u" id="railSel" class="railSel"></div>
+              <div data-hf-id="hf-kgca" class="ri" style="top: 24px">
+                <span data-hf-id="hf-vfn3" id="riID0" data-layout-allow-overlap="" class="ms riIco d">sports_esports</span><span data-hf-id="hf-kp27" id="riIH0" data-layout-allow-overlap="" class="ms riIco h">sports_esports</span>
+                <span data-hf-id="hf-lh2i" id="riLD0" data-layout-allow-overlap="" class="riLbl d">Control</span><span data-hf-id="hf-bbxu" id="riLH0" data-layout-allow-overlap="" class="riLbl h">Control</span>
+              </div>
+              <div data-hf-id="hf-uf9j" class="ri" style="top: 124px">
+                <span data-hf-id="hf-9s0j" id="riID1" data-layout-allow-overlap="" class="ms riIco d">monitor_heart</span><span data-hf-id="hf-u2n7" id="riIH1" data-layout-allow-overlap="" class="ms riIco h">monitor_heart</span>
+                <span data-hf-id="hf-qo56" id="riLD1" data-layout-allow-overlap="" class="riLbl d">Status</span><span data-hf-id="hf-i3v6" id="riLH1" data-layout-allow-overlap="" class="riLbl h">Status</span>
+              </div>
+              <div data-hf-id="hf-fl3k" class="ri" style="top: 224px">
+                <span data-hf-id="hf-9g0r" id="riID2" data-layout-allow-overlap="" class="ms riIco d">military_tech</span><span data-hf-id="hf-ogq3" id="riIH2" data-layout-allow-overlap="" class="ms riIco h">military_tech</span>
+                <span data-hf-id="hf-j13x" id="riLD2" data-layout-allow-overlap="" class="riLbl d">Labours</span><span data-hf-id="hf-80at" id="riLH2" data-layout-allow-overlap="" class="riLbl h">Labours</span>
+              </div>
+              <div data-hf-id="hf-9kwl" class="ri" style="top: 324px">
+                <span data-hf-id="hf-qjji" id="riID3" data-layout-allow-overlap="" class="ms riIco d">bluetooth</span><span data-hf-id="hf-1yda" id="riIH3" data-layout-allow-overlap="" class="ms riIco h">bluetooth</span>
+                <span data-hf-id="hf-j0q2" id="riLD3" data-layout-allow-overlap="" class="riLbl d">Link</span><span data-hf-id="hf-5ts2" id="riLH3" data-layout-allow-overlap="" class="riLbl h">Link</span>
+              </div>
+              <div data-hf-id="hf-2ktq" class="ri" style="top: 424px">
+                <span data-hf-id="hf-svkd" id="riID4" data-layout-allow-overlap="" class="ms riIco d">tune</span><span data-hf-id="hf-h6xp" id="riIH4" data-layout-allow-overlap="" class="ms riIco h">tune</span>
+                <span data-hf-id="hf-8x2r" id="riLD4" data-layout-allow-overlap="" class="riLbl d">Tune</span><span data-hf-id="hf-see3" id="riLH4" data-layout-allow-overlap="" class="riLbl h">Tune</span>
+              </div>
+            </div>
+
+            <div data-hf-id="hf-mcm7" class="content">
+              <!-- ── LINK: Summon Heracles ── -->
+              <div data-hf-id="hf-370m" id="scrLink" class="scr">
+                <div data-hf-id="hf-j0bu" class="col" style="left: 36px; top: 28px; width: 560px; height: 608px">
+                  <div data-hf-id="hf-74f6" class="lTitle">Summon Heracles</div>
+                  <div data-hf-id="hf-0ymg" class="lSub">Bluetooth Classic · HC-06 collar</div>
+                  <div data-hf-id="hf-k4b3" class="orbPanel">
+                    <div data-hf-id="hf-0c1z" id="ringA" class="ring"></div>
+                    <div data-hf-id="hf-ro64" id="ringB" class="ring"></div>
+                    <div data-hf-id="hf-vri6" id="stIdle" data-layout-allow-overlap="" class="state">
+                      <div data-hf-id="hf-l0aa" class="orb" style="border-color: #a2b0cc; background: rgba(162, 176, 204, 0.08)">
+                        <span data-hf-id="hf-fmx7" class="ms" style="color: #a2b0cc">bluetooth_disabled</span>
+                      </div>
+                      <div data-hf-id="hf-4c9j" class="stTxt"><div data-hf-id="hf-hgt4" class="stT" style="color: #a2b0cc">Not connected</div><div data-hf-id="hf-oofz" class="stS">Heracles is asleep — open Link</div></div>
+                    </div>
+                    <div data-hf-id="hf-98sq" id="stConn" data-layout-allow-overlap="" class="state">
+                      <div data-hf-id="hf-6qk2" class="orb" style="border-color: #e0b15c; background: rgba(224, 177, 92, 0.08)">
+                        <span data-hf-id="hf-cg22" id="connIco" class="ms" style="color: #e0b15c">autorenew</span>
+                      </div>
+                      <div data-hf-id="hf-sopj" class="stTxt"><div data-hf-id="hf-chiq" class="stT" style="color: #e0b15c">Awakening…</div><div data-hf-id="hf-rvkv" class="stS">Negotiating the collar link</div></div>
+                    </div>
+                    <div data-hf-id="hf-7rqb" id="stLinked" data-layout-allow-overlap="" class="state">
+                      <div data-hf-id="hf-hp7b" class="orb" style="border-color: #e0b15c; background: rgba(224, 177, 92, 0.14)">
+                        <span data-hf-id="hf-6el9" class="ms" style="color: #e0b15c">bluetooth_connected</span>
+                      </div>
+                      <div data-hf-id="hf-saei" class="stTxt"><div data-hf-id="hf-oxs6" class="stT" style="color: #e0b15c">Linked</div><div data-hf-id="hf-eh8n" class="stS">HERACLES-01 · channel open</div></div>
+                    </div>
+                  </div>
+                  <div data-hf-id="hf-b79o" class="btnRow">
+                    <div data-hf-id="hf-146g" class="btnP">
+                      <div data-hf-id="hf-9clo" id="btnIdle" data-layout-allow-overlap="" class="btnLbl"><span data-hf-id="hf-5hpu" class="ms">bluetooth_searching</span>Find collar</div>
+                      <div data-hf-id="hf-5rrt" id="btnConn" data-layout-allow-overlap="" class="btnLbl"><span data-hf-id="hf-gaj6" id="btnConnIco" class="ms">autorenew</span>Awakening…</div>
+                      <div data-hf-id="hf-hk6o" id="btnLinked" data-layout-allow-overlap="" class="btnLbl"><span data-hf-id="hf-7t90" class="ms">check_circle</span>Connected</div>
+                    </div>
+                    <div data-hf-id="hf-ta4f" class="btnD"><span data-hf-id="hf-jho7" class="ms">link_off</span>Drop link</div>
+                  </div>
+                </div>
+
+                <div data-hf-id="hf-utqt" class="col" style="left: 620px; top: 28px; width: 672px; height: 608px">
+                  <div data-hf-id="hf-kqnz" class="devHead">
+                    <div data-hf-id="hf-cmwc" class="secLbl">PAIRED COLLARS</div>
+                    <div data-hf-id="hf-i3j4" class="refresh"><span data-hf-id="hf-uj1o" class="ms">refresh</span>Refresh</div>
+                  </div>
+                  <div data-hf-id="hf-2zux" class="row" style="top: 46px">
+                    <div data-hf-id="hf-oa0t" id="row1Base" data-layout-allow-overlap="" class="rowIn">
+                      <div data-hf-id="hf-br1y" class="icoBox"><span data-hf-id="hf-v86y" class="ms" style="color: #a2b0cc">pets</span></div>
+                      <div data-hf-id="hf-bl38" class="rowTxt"><div data-hf-id="hf-qvwh" class="rowN">HERACLES-01</div><div data-hf-id="hf-a16m" class="rowS">98:D3:31:F5:0A:7F · paired</div></div>
+                      <div data-hf-id="hf-9gsn" class="rowR" style="color: #8394b4">tap</div>
+                    </div>
+                    <div data-hf-id="hf-4m87" id="row1Linked" data-layout-allow-overlap="" class="rowLinked">
+                      <div data-hf-id="hf-w3z5" class="rowIn">
+                        <div data-hf-id="hf-hiqi" class="icoBox"><span data-hf-id="hf-zw1r" class="ms" style="color: #e0b15c">pets</span></div>
+                        <div data-hf-id="hf-dscc" class="rowTxt"><div data-hf-id="hf-g45x" class="rowN">HERACLES-01</div><div data-hf-id="hf-3rcy" class="rowS">98:D3:31:F5:0A:7F · linked</div></div>
+                        <div data-hf-id="hf-n5sw" class="rowR" style="color: #e0b15c">open</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div data-hf-id="hf-8ny2" class="row" style="top: 160px">
+                    <div data-hf-id="hf-jjn9" class="rowIn">
+                      <div data-hf-id="hf-hx1j" class="icoBox"><span data-hf-id="hf-42ji" class="ms" style="color: #a2b0cc">pets</span></div>
+                      <div data-hf-id="hf-clf9" class="rowTxt"><div data-hf-id="hf-kgbv" class="rowN">HC-05 BENCH</div><div data-hf-id="hf-afho" class="rowS">00:21:13:02:B7:41 · paired</div></div>
+                      <div data-hf-id="hf-dvmv" class="rowR" style="color: #8394b4">tap</div>
+                    </div>
+                  </div>
+                  <div data-hf-id="hf-g0kr" class="hint">
+                    <span data-hf-id="hf-ztso" class="ms">shield</span>
+                    <div data-hf-id="hf-yeow">
+                      <div data-hf-id="hf-sp8z" class="hintT">Failsafe armed</div>
+                      <div data-hf-id="hf-7xue" class="hintB">If the link drops, Heracles halts within 200 ms and holds its stance.</div>
+                    </div>
+                  </div>
+                </div>
+                <div data-hf-id="hf-ht93" id="tapRow" class="tap" style="left: 768px; top: 92px"></div>
+              </div>
+
+              <!-- ── CONTROL: twin-stick ── -->
+              <div data-hf-id="hf-t4jl" id="scrCtl" class="scr">
+                <div data-hf-id="hf-mt1r" class="qa" style="left: 28px"><span data-hf-id="hf-tnrq" class="ms">accessibility_new</span>Sit</div>
+                <div data-hf-id="hf-n43f" class="qa" style="left: 194px"><span data-hf-id="hf-l26z" class="ms">campaign</span>Speak</div>
+                <div data-hf-id="hf-kndt" class="pill">
+                  <span data-hf-id="hf-ul7x" class="ms">bluetooth_connected</span>
+                  <div data-hf-id="hf-y7yw"><div data-hf-id="hf-i1s2" class="pillT">Linked</div><div data-hf-id="hf-bvgr" class="pillS">HERACLES-01 · channel open</div></div>
+                  <div data-hf-id="hf-fhfj" class="pillR">−56 dBm</div>
+                </div>
+                <div data-hf-id="hf-boxq" class="qa" style="left: 984px"><span data-hf-id="hf-7wqd" class="ms">bedtime</span>Rest</div>
+                <div data-hf-id="hf-o7xi" class="qa mark" style="left: 1150px"><span data-hf-id="hf-kgvz" class="ms">flag</span>Mark</div>
+
+                <div data-hf-id="hf-zrng" class="stick" style="left: 31px; top: 210px">
+                  <div data-hf-id="hf-d5ps" class="guide"></div>
+                  <div data-hf-id="hf-yn2e" id="knobL" class="knob knobL">
+                    <span data-hf-id="hf-59ph" class="ms" style="color: #2e2004">open_with</span>
+                    <div data-hf-id="hf-aj2a" id="fingerL" class="finger"></div>
+                  </div>
+                </div>
+                <div data-hf-id="hf-1gms" id="capL0" data-layout-allow-overlap="" class="stickCap" style="left: 28px; top: 522px">TRANSLATE · 0.00 m/s</div>
+                <div data-hf-id="hf-bwgv" id="capL1" data-layout-allow-overlap="" class="stickCap" style="left: 28px; top: 522px">TRANSLATE · 1.21 m/s</div>
+
+                <div data-hf-id="hf-2wd0" class="stageRing">
+                  <div data-hf-id="hf-2svr" class="r1"></div>
+                  <div data-hf-id="hf-rxe4" class="r2"></div>
+                  <div data-hf-id="hf-vzcm" id="tick" class="tickWrap"><div data-hf-id="hf-32lj" class="tick"></div></div>
+                  <div data-hf-id="hf-rl6q" id="dog" class="dog">
+                    <div data-hf-id="hf-s8yp" class="torso"></div>
+                    <div data-hf-id="hf-z992" class="head"></div>
+                    <div data-hf-id="hf-owts" class="paw pawA" style="left: 11px; top: 35px"></div>
+                    <div data-hf-id="hf-y06d" class="paw pawB" style="left: 80px; top: 35px"></div>
+                    <div data-hf-id="hf-u2d6" class="paw pawB" style="left: 11px; top: 106px"></div>
+                    <div data-hf-id="hf-hiex" class="paw pawA" style="left: 80px; top: 106px"></div>
+                  </div>
+                </div>
+                <div data-hf-id="hf-5gnn" class="gait">
+                  <div data-hf-id="hf-csy2" id="gaitInd" class="gaitInd"></div>
+                  <div data-hf-id="hf-k63p" id="gD0" data-layout-allow-overlap="" class="gSeg d" style="left: 5px">Stand</div><div data-hf-id="hf-6yv9" id="gH0" data-layout-allow-overlap="" class="gSeg h" style="left: 5px">Stand</div>
+                  <div data-hf-id="hf-fb63" id="gD1" data-layout-allow-overlap="" class="gSeg d" style="left: 131px">Walk</div><div data-hf-id="hf-uqy3" id="gH1" data-layout-allow-overlap="" class="gSeg h" style="left: 131px">Walk</div>
+                  <div data-hf-id="hf-icpv" id="gD2" data-layout-allow-overlap="" class="gSeg d" style="left: 257px">Trot</div><div data-hf-id="hf-k9hf" id="gH2" data-layout-allow-overlap="" class="gSeg h" style="left: 257px">Trot</div>
+                  <div data-hf-id="hf-dpgz" id="gD3" data-layout-allow-overlap="" class="gSeg d" style="left: 383px">Bound</div><div data-hf-id="hf-wfv7" id="gH3" data-layout-allow-overlap="" class="gSeg h" style="left: 383px">Bound</div>
+                </div>
+                <div data-hf-id="hf-576b" id="tapGait" class="tap" style="left: 696px; top: 505px"></div>
+
+                <div data-hf-id="hf-zl9k" class="stick" style="left: 1003px; top: 210px">
+                  <div data-hf-id="hf-2oso" class="guide"></div>
+                  <div data-hf-id="hf-g8mm" id="knobR" class="knob knobR">
+                    <span data-hf-id="hf-8dma" id="knobRIco" class="ms" style="color: #e0b15c">navigation</span>
+                    <div data-hf-id="hf-ifac" id="fingerR" class="finger"></div>
+                  </div>
+                </div>
+                <div data-hf-id="hf-rqr4" id="capR0" data-layout-allow-overlap="" class="stickCap" style="left: 1000px; top: 522px">POINT TO TURN · 000°</div>
+                <div data-hf-id="hf-z26o" id="capR1" data-layout-allow-overlap="" class="stickCap" style="left: 1000px; top: 522px">POINT TO TURN · 090°</div>
+              </div>
+
+              <!-- ── LABOURS: postures ── -->
+              <div data-hf-id="hf-prww" id="scrPos" class="scr">
+                <div data-hf-id="hf-t6tq" class="pHead">
+                  <div data-hf-id="hf-wcu3" class="pTitle">Postures</div>
+                  <div data-hf-id="hf-ehmb" class="pSub">core stances — tap to send to the collar</div>
+                </div>
+                <div data-hf-id="hf-8n7d" id="pc0" class="pcard" style="left: 36px">
+                  <div data-hf-id="hf-6x7v" id="pc0Base" data-layout-allow-overlap="" class="pIn"><span data-hf-id="hf-i9oa" class="ms">accessibility_new</span><div data-hf-id="hf-7frr" class="pName">Stand</div><div data-hf-id="hf-q5h6" class="pCmd">sends &lt;S&gt;</div></div>
+                  <div data-hf-id="hf-11xw" id="standSel" data-layout-allow-overlap="" class="pSel">
+                    <div data-hf-id="hf-sr2t" class="pIn"><span data-hf-id="hf-inzb" class="ms">accessibility_new</span><div data-hf-id="hf-9vvb" class="pName">Stand</div><div data-hf-id="hf-mrby" class="pCmd">sends &lt;S&gt;</div></div>
+                  </div>
+                </div>
+                <div data-hf-id="hf-83vq" id="pc1" class="pcard" style="left: 355px">
+                  <div data-hf-id="hf-bgw9" class="pIn"><span data-hf-id="hf-jp6a" class="ms">chair</span><div data-hf-id="hf-1rz7" class="pName">Sit</div><div data-hf-id="hf-dmyp" class="pCmd">sends &lt;T&gt;</div></div>
+                </div>
+                <div data-hf-id="hf-iwev" id="pc2" class="pcard" style="left: 674px">
+                  <div data-hf-id="hf-cntc" class="pIn"><span data-hf-id="hf-fduc" class="ms">bed</span><div data-hf-id="hf-be9j" class="pName">Lay down</div><div data-hf-id="hf-hmy9" class="pCmd">sends &lt;D&gt;</div></div>
+                </div>
+                <div data-hf-id="hf-zvj8" id="pc3" class="pcard" style="left: 993px">
+                  <div data-hf-id="hf-c9ib" class="pIn"><span data-hf-id="hf-n2y1" class="ms">bedtime</span><div data-hf-id="hf-ns57" class="pName">Rest</div><div data-hf-id="hf-52r3" class="pCmd">sends &lt;Z&gt;</div></div>
+                </div>
+                <div data-hf-id="hf-8umk" class="pFoot">
+                  <span data-hf-id="hf-4lws" class="ms">check_circle</span>
+                  <div data-hf-id="hf-hgh8" class="pFootT">Sending to HERACLES-01</div>
+                  <div data-hf-id="hf-a56t" id="lastStand" class="pFootR">last · Stand</div>
+                </div>
+                <div data-hf-id="hf-ngv2" id="tapStand" class="tap" style="left: 153px; top: 282px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ SCENE 5 — THE TRUTH + END CARD ═══ -->
+      <div data-hf-id="hf-nirx" id="s5" class="clip" data-start="17.05" data-duration="4.95" data-track-index="4">
+        <div data-hf-id="hf-nw3r" id="s5line" class="s5line">Every command a demigod needs.</div>
+        <div data-hf-id="hf-310i" id="tokRow" class="tokRow">
+          <div data-hf-id="hf-hw2b" class="tokGroup">
+            <div data-hf-id="hf-zsdh" class="toks"><span data-hf-id="hf-5m5j" class="tok">&lt;F&gt;</span><span data-hf-id="hf-3cxv" class="tok">&lt;B&gt;</span><span data-hf-id="hf-ohjh" class="tok">&lt;L&gt;</span><span data-hf-id="hf-zcyb" class="tok">&lt;R&gt;</span><span data-hf-id="hf-i8c9" class="tok">&lt;X&gt;</span></div>
+            <div data-hf-id="hf-eccw" class="tokLbl">drive</div>
+          </div>
+          <div data-hf-id="hf-t62b" class="tokGroup">
+            <div data-hf-id="hf-pnsp" class="toks"><span data-hf-id="hf-x02e" class="tok">&lt;S&gt;</span><span data-hf-id="hf-t1yd" class="tok">&lt;T&gt;</span><span data-hf-id="hf-x1xx" class="tok">&lt;D&gt;</span><span data-hf-id="hf-bxcb" class="tok">&lt;Z&gt;</span></div>
+            <div data-hf-id="hf-0syh" class="tokLbl">postures</div>
+          </div>
+        </div>
+        <div data-hf-id="hf-pzpp" class="endCard">
+          <div data-hf-id="hf-hgr7" id="endOver" class="over">QUADRUPED · MK II</div>
+          <div data-hf-id="hf-154z" class="wordBox">
+            <div data-hf-id="hf-9pec" id="glowWrap2" class="glowWrap"><div data-hf-id="hf-oup8" id="glowCore2" class="glowCore"></div></div>
+            <div data-hf-id="hf-lt7p" id="word2" class="word">HERACLES</div>
+          </div>
+          <div data-hf-id="hf-q5ga" id="endTag" class="endTag">Built with Jetpack Compose · Android</div>
+        </div>
+      </div>
+
+      <!-- ═══ AUDIO — bed on 10, SFX ascending from 11 ═══ -->
+      <audio data-hf-id="hf-ne5b" id="bed" data-start="0" data-duration="22" data-track-index="10" data-volume="0.34" src="assets/music/heracles-bed.wav"></audio>
+      <audio data-hf-id="hf-rg9b" id="sfxBell1" data-start="1.05" data-duration="0.65" data-track-index="11" data-volume="0.72" src="assets/sfx/impact/impactBell_heavy_003.ogg"></audio>
+      <audio data-hf-id="hf-20cs" id="sfxRise" data-start="3.47" data-duration="0.06" data-track-index="12" data-volume="0.45" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-f27z" id="sfxTapRow" data-start="4.39" data-duration="0.06" data-track-index="13" data-volume="0.75" src="assets/sfx/ui/click2.ogg"></audio>
+      <audio data-hf-id="hf-a0o7" id="sfxLinked" data-start="5.34" data-duration="0.12" data-track-index="14" data-volume="0.7" src="assets/sfx/interface/bong_001.ogg"></audio>
+      <audio data-hf-id="hf-g7ci" id="sfxNav1" data-start="7.09" data-duration="0.06" data-track-index="15" data-volume="0.45" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-yp0s" id="sfxStep1" data-start="7.87" data-duration="0.25" data-track-index="16" data-volume="0.35" src="assets/sfx/impact/footstep_wood_000.ogg"></audio>
+      <audio data-hf-id="hf-m2b7" id="sfxStep2" data-start="8.29" data-duration="0.25" data-track-index="17" data-volume="0.33" src="assets/sfx/impact/footstep_wood_002.ogg"></audio>
+      <audio data-hf-id="hf-m5uo" id="sfxStep3" data-start="8.92" data-duration="0.25" data-track-index="18" data-volume="0.3" src="assets/sfx/impact/footstep_wood_000.ogg"></audio>
+      <audio data-hf-id="hf-to28" id="sfxGait" data-start="10.93" data-duration="0.61" data-track-index="19" data-volume="0.55" src="assets/sfx/interface/switch_007.ogg"></audio>
+      <audio data-hf-id="hf-iqsr" id="sfxNav2" data-start="13.11" data-duration="0.06" data-track-index="20" data-volume="0.45" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-od08" id="sfxCard1" data-start="13.62" data-duration="0.6" data-track-index="21" data-volume="0.45" src="assets/sfx/casino/card-slide-1.ogg"></audio>
+      <audio data-hf-id="hf-xw4v" id="sfxCard4" data-start="15.27" data-duration="0.6" data-track-index="22" data-volume="0.45" src="assets/sfx/casino/card-slide-1.ogg"></audio>
+      <audio data-hf-id="hf-7p0y" id="sfxTapStand" data-start="15.84" data-duration="0.06" data-track-index="23" data-volume="0.75" src="assets/sfx/ui/click2.ogg"></audio>
+      <audio data-hf-id="hf-ufu6" id="k1" data-start="17.47" data-duration="0.25" data-track-index="24" data-volume="0.45" src="assets/sfx/keyboard/keypress-003.wav"></audio>
+      <audio data-hf-id="hf-1kyt" id="k2" data-start="17.525" data-duration="0.25" data-track-index="25" data-volume="0.45" src="assets/sfx/keyboard/keypress-007.wav"></audio>
+      <audio data-hf-id="hf-wqgf" id="k3" data-start="17.58" data-duration="0.25" data-track-index="26" data-volume="0.45" src="assets/sfx/keyboard/keypress-011.wav"></audio>
+      <audio data-hf-id="hf-qdz8" id="k4" data-start="17.635" data-duration="0.25" data-track-index="27" data-volume="0.45" src="assets/sfx/keyboard/keypress-015.wav"></audio>
+      <audio data-hf-id="hf-5t7z" id="k5" data-start="17.69" data-duration="0.25" data-track-index="28" data-volume="0.45" src="assets/sfx/keyboard/keypress-019.wav"></audio>
+      <audio data-hf-id="hf-id0a" id="k6" data-start="17.745" data-duration="0.25" data-track-index="29" data-volume="0.45" src="assets/sfx/keyboard/keypress-022.wav"></audio>
+      <audio data-hf-id="hf-zaj9" id="k7" data-start="17.8" data-duration="0.25" data-track-index="30" data-volume="0.45" src="assets/sfx/keyboard/keypress-026.wav"></audio>
+      <audio data-hf-id="hf-m1ss" id="k8" data-start="17.855" data-duration="0.25" data-track-index="31" data-volume="0.45" src="assets/sfx/keyboard/keypress-029.wav"></audio>
+      <audio data-hf-id="hf-sp85" id="k9" data-start="17.91" data-duration="0.25" data-track-index="32" data-volume="0.45" src="assets/sfx/keyboard/keypress-031.wav"></audio>
+      <audio data-hf-id="hf-jg3c" id="sfxBell2" data-start="19.64" data-duration="1.48" data-track-index="33" data-volume="0.75" src="assets/sfx/impact/impactBell_heavy_000.ogg"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // Explicit from→to everywhere (seek-safe in both directions); later tweens never render early.
+      const F = (sel, from, to, at) => tl.fromTo(sel, from, Object.assign({ immediateRender: false }, to), at);
+      const S = (sel, vars, at) => tl.set(sel, vars, at);
+
+      // ── initial state (t = 0) ────────────────────────────────────────
+      S(".brk", { opacity: 0 }, 0);
+      S("#s1over", { opacity: 0, y: 14 }, 0);
+      S("#word1", { opacity: 0, scale: 1.22, y: 0 }, 0);
+      S("#glowWrap1", { opacity: 0, scale: 0.8, y: 0 }, 0);
+      S("#rule1", { opacity: 0, scaleX: 0, y: 0 }, 0);
+      S("#device", { opacity: 0, y: 150, scale: 0.94 }, 0);
+      S("#cap1, #cap2a, #cap2b, #cap4", { opacity: 0, y: 16 }, 0);
+      S("#scrLink", { opacity: 1, x: 0 }, 0);
+      S("#scrCtl, #scrPos", { opacity: 0, x: 48 }, 0);
+      S("#railSel", { y: 300 }, 0); // Link selected
+      [0, 1, 2, 3, 4].forEach((i) => {
+        S(`#riIH${i}, #riLH${i}`, { opacity: i === 3 ? 1 : 0 }, 0);
+        S(`#riID${i}, #riLD${i}`, { opacity: i === 3 ? 0 : 1 }, 0);
+      });
+      S("#stIdle", { opacity: 1 }, 0);
+      S("#stConn", { opacity: 0 }, 0);
+      S("#stLinked", { opacity: 0, scale: 0.96 }, 0);
+      S("#btnIdle", { opacity: 1 }, 0);
+      S("#btnConn, #btnLinked", { opacity: 0 }, 0);
+      S("#row1Linked", { opacity: 0 }, 0);
+      S("#row1Base, #pc0Base", { opacity: 1 }, 0);
+      S("#ringA, #ringB", { opacity: 0, scale: 0.6 }, 0);
+      S("#connIco, #btnConnIco", { rotation: 0 }, 0);
+      S(".tap", { opacity: 0, scale: 0.4 }, 0);
+      S("#knobL, #knobR", { x: 0, y: 0 }, 0);
+      S("#knobRIco", { rotation: 0 }, 0);
+      S("#fingerL, #fingerR", { opacity: 0 }, 0);
+      S("#dog", { x: 0, y: 0, rotation: 0, scale: 1 }, 0);
+      S("#tick", { rotation: 0 }, 0);
+      S(".pawA, .pawB", { y: 0 }, 0);
+      S("#capL0, #capR0", { opacity: 1 }, 0);
+      S("#capL1, #capR1", { opacity: 0 }, 0);
+      S("#gaitInd", { x: 126 }, 0); // Walk selected
+      [0, 1, 2, 3].forEach((i) => {
+        S(`#gH${i}`, { opacity: i === 1 ? 1 : 0 }, 0);
+        S(`#gD${i}`, { opacity: i === 1 ? 0 : 1 }, 0);
+      });
+      S(".pcard", { opacity: 0, y: 34, scale: 0.97 }, 0);
+      S("#standSel, #lastStand", { opacity: 0 }, 0);
+      S("#s5line", { opacity: 0, y: 22 }, 0);
+      S("#tokRow", { opacity: 1, y: 0 }, 0);
+      S(".tok", { opacity: 0, y: 18 }, 0);
+      S(".tokLbl", { opacity: 0 }, 0);
+      S("#endOver", { opacity: 0, y: 10 }, 0);
+      S("#word2", { opacity: 0, scale: 1.16 }, 0);
+      S("#glowWrap2", { opacity: 0, scale: 0.85 }, 0);
+      S("#endTag", { opacity: 0, y: 12 }, 0);
+
+      // ── helpers ──────────────────────────────────────────────────────
+      function ripple(sel, at) {
+        F(sel, { opacity: 0.55, scale: 0.4 }, { opacity: 0, scale: 2.6, duration: 0.5, ease: "power2.out" }, at);
+      }
+      // Move the rail's bronze selection pill from item a to item b (HeraclesApp nav rail).
+      function nav(a, b, at) {
+        F("#railSel", { y: a * 100 }, { y: b * 100, duration: 0.32, ease: "power3.inOut" }, at);
+        F(`#riIH${a}, #riLH${a}`, { opacity: 1 }, { opacity: 0, duration: 0.2 }, at);
+        F(`#riID${a}, #riLD${a}`, { opacity: 0 }, { opacity: 1, duration: 0.2 }, at);
+        F(`#riIH${b}, #riLH${b}`, { opacity: 0 }, { opacity: 1, duration: 0.2 }, at + 0.12);
+        F(`#riID${b}, #riLD${b}`, { opacity: 1 }, { opacity: 0, duration: 0.2 }, at + 0.12);
+      }
+      function capIn(sel, at) { F(sel, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.34, ease: "power2.out" }, at); }
+      function capOut(sel, at) { F(sel, { opacity: 1, y: 0 }, { opacity: 0, y: -10, duration: 0.22, ease: "power2.in" }, at); }
+
+      // ── SCENE 1 — THE TITLE (0.00–3.27) ──────────────────────────────
+      F(".brk", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0.1);
+      F("#s1over", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 0.25);
+      // beat 1.09 — the wordmark slams in on the bell
+      F("#word1", { opacity: 0, scale: 1.22 }, { opacity: 1, scale: 1, duration: 0.42, ease: "expo.out" }, 1.07);
+      F("#glowWrap1", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power2.out" }, 1.07);
+      F("#rule1", { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: 0.6, ease: "power3.out" }, 1.35);
+      F("#s1over, #word1, #rule1, #glowWrap1", { opacity: 1, y: 0 }, { opacity: 0, y: -50, duration: 0.2, ease: "power2.in" }, 3.27);
+
+      // ── SCENE 2 — SUMMON HERACLES (3.27–7.09) ────────────────────────
+      // Sequential hand-off: the title is gone before the phone rises (no text-on-text overlap).
+      F("#device", { opacity: 0, y: 150, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out" }, 3.47);
+      capIn("#cap1", 3.6);
+      ripple("#tapRow", 4.39); // beat 4.39 — tap the collar row
+      F("#stIdle", { opacity: 1 }, { opacity: 0, duration: 0.18 }, 4.45);
+      F("#stConn", { opacity: 0 }, { opacity: 1, duration: 0.18 }, 4.45);
+      F("#btnIdle", { opacity: 1 }, { opacity: 0, duration: 0.15 }, 4.45);
+      F("#btnConn", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 4.45);
+      F("#ringA", { opacity: 0.6, scale: 0.6 }, { opacity: 0, scale: 1.9, duration: 0.9, ease: "power1.out" }, 4.45);
+      F("#ringB", { opacity: 0.6, scale: 0.6 }, { opacity: 0, scale: 1.9, duration: 0.9, ease: "power1.out" }, 4.75);
+      F("#connIco, #btnConnIco", { rotation: 0 }, { rotation: 360, duration: 0.9, ease: "none" }, 4.45);
+      // beat 5.34 — Linked
+      F("#stConn", { opacity: 1 }, { opacity: 0, duration: 0.2 }, 5.34);
+      F("#stLinked", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, 5.34);
+      F("#btnConn", { opacity: 1 }, { opacity: 0, duration: 0.15 }, 5.34);
+      F("#btnLinked", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 5.34);
+      F("#row1Linked", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 5.34);
+      F("#row1Base", { opacity: 1 }, { opacity: 0, duration: 0.3 }, 5.34);
+      capOut("#cap1", 6.85);
+
+      // ── SCENE 3 — DRIVE IT (7.09–13.11) ──────────────────────────────
+      nav(3, 0, 7.09);
+      F("#scrLink", { opacity: 1, x: 0 }, { opacity: 0, x: -48, duration: 0.16, ease: "power2.in" }, 7.09);
+      F("#scrCtl", { opacity: 0, x: 48 }, { opacity: 1, x: 0, duration: 0.3, ease: "power2.out" }, 7.25);
+      capIn("#cap2a", 7.35);
+      // left stick pushes up (beat 7.64) — the dog walks forward
+      F("#fingerL", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 7.52);
+      F("#knobL", { y: 0 }, { y: -58, duration: 0.3, ease: "power2.out" }, 7.64);
+      F("#capL0", { opacity: 1 }, { opacity: 0, duration: 0.12 }, 7.72);
+      F("#capL1", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 7.72);
+      F("#dog", { y: 0, scale: 1 }, { y: -28, scale: 0.972, duration: 0.36, ease: "power2.out" }, 7.66);
+      F(".pawA", { y: 0 }, { y: -5, duration: 0.21, repeat: 7, yoyo: true, ease: "sine.inOut" }, 7.66);
+      F(".pawB", { y: 0 }, { y: -5, duration: 0.21, repeat: 7, yoyo: true, ease: "sine.inOut" }, 7.87);
+      // right stick points right — beat-locked: 8.74s (strong cue); the dog's face swings to 090°
+      capIn("#cap2b", 8.66);
+      F("#fingerR", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 8.62);
+      F("#knobR", { x: 0 }, { x: 62, duration: 0.28, ease: "power2.out" }, 8.74);
+      F("#knobRIco", { rotation: 0 }, { rotation: 90, duration: 0.28, ease: "power2.out" }, 8.74);
+      F("#dog", { rotation: 0 }, { rotation: 90, duration: 0.46, ease: "power3.out" }, 8.74);
+      F("#tick", { rotation: 0 }, { rotation: 90, duration: 0.46, ease: "power3.out" }, 8.74);
+      F("#capR0", { opacity: 1 }, { opacity: 0, duration: 0.12 }, 9.0);
+      F("#capR1", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 9.0);
+      // release the left stick (beat 9.29) — dog stops and re-centres
+      F("#knobL", { y: -58 }, { y: 0, duration: 0.28, ease: "back.out(2.2)" }, 9.29);
+      F("#fingerL", { opacity: 1 }, { opacity: 0, duration: 0.15 }, 9.29);
+      F("#dog", { y: -28, scale: 0.972 }, { y: 0, scale: 1, duration: 0.4, ease: "power2.inOut" }, 9.29);
+      F("#capL1", { opacity: 1 }, { opacity: 0, duration: 0.12 }, 9.32);
+      F("#capL0", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 9.32);
+      // gait Walk → Trot (strong cue 10.93)
+      ripple("#tapGait", 10.9);
+      // labels swap around the pill's travel so light-on-bronze / dark-on-navy never shows
+      F("#gD2", { opacity: 1 }, { opacity: 0, duration: 0.07 }, 10.9);
+      F("#gH1", { opacity: 1 }, { opacity: 0, duration: 0.1 }, 10.93);
+      F("#gaitInd", { x: 126 }, { x: 252, duration: 0.3, ease: "power3.inOut" }, 10.95);
+      F("#gH2", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 11.16);
+      F("#gD1", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 11.2);
+      // release the right stick (beat 11.46) — the face holds at 090°
+      F("#knobR", { x: 62 }, { x: 0, duration: 0.28, ease: "back.out(2.2)" }, 11.46);
+      F("#knobRIco", { rotation: 90 }, { rotation: 0, duration: 0.28, ease: "power2.out" }, 11.46);
+      F("#fingerR", { opacity: 1 }, { opacity: 0, duration: 0.15 }, 11.46);
+      capOut("#cap2a, #cap2b", 12.85);
+
+      // ── SCENE 4 — POSTURES (13.11–17.05) ─────────────────────────────
+      nav(0, 2, 13.11); // strong cue 13.11
+      F("#scrCtl", { opacity: 1, x: 0 }, { opacity: 0, x: -48, duration: 0.16, ease: "power2.in" }, 13.11);
+      F("#scrPos", { opacity: 0, x: 48 }, { opacity: 1, x: 0, duration: 0.3, ease: "power2.out" }, 13.27);
+      capIn("#cap4", 13.35);
+      // beat-grid: card 1 at 13.64s, card 2 at 14.20s, card 3 at 14.73s, card 4 at 15.29s (full set then holds ≥1.45s)
+      [13.64, 14.2, 14.73, 15.29].forEach((t, i) =>
+        F(`#pc${i}`, { opacity: 0, y: 34, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: "power2.out" }, t)
+      );
+      ripple("#tapStand", 15.84); // beat 15.84 — tap Stand
+      F("#standSel", { opacity: 0 }, { opacity: 1, duration: 0.22 }, 15.86);
+      F("#pc0Base", { opacity: 1 }, { opacity: 0, duration: 0.22 }, 15.86);
+      F("#lastStand", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 15.98);
+      capOut("#cap4", 16.88);
+      F("#device", { opacity: 1, y: 0, scale: 1 }, { opacity: 0, y: 110, scale: 0.95, duration: 0.2, ease: "power2.in" }, 17.05);
+
+      // ── SCENE 5 — THE TRUTH (17.05–22.00) ────────────────────────────
+      F("#s5line", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 17.27);
+      // beat-locked: 17.47s — the whole protocol lands left to right (key tick per token)
+      gsap.utils.toArray(".tok").forEach((el, i) =>
+        F(el, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.18, ease: "power2.out" }, 17.47 + i * 0.055)
+      );
+      F(".tokLbl", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 18.05);
+      F("#s5line, #tokRow", { opacity: 1, y: 0 }, { opacity: 0, y: -12, duration: 0.18, ease: "power2.in" }, 19.42);
+      // beat-locked: 19.66s — end card
+      F("#word2", { opacity: 0, scale: 1.16 }, { opacity: 1, scale: 1, duration: 0.45, ease: "expo.out" }, 19.64);
+      F("#glowWrap2", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power2.out" }, 19.64);
+      F("#endTag", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 19.86);
+      F("#endOver", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 19.95);
+
+      // ── audio-reactive: music RMS (ffmpeg astats, 10 Hz, 5-tap smoothed) breathes the bronze glow ──
+      const RMS = [0,0.31,0.38,0.21,0.38,0.61,0.39,0,0.24,0.4,0.36,0,0.47,0.25,0,0.53,0.68,0.44,0.24,0.43,0.24,0.27,0.35,0.47,0.42,0.31,0.33,0.67,0.26,0,0.69,0.5,0.26,0,0.49,0.23,0.2,0.46,0.65,0.4,0.23,0.53,0.17,0.4,0.71,0.58,0.35,0.28,0.11,0.7,0.35,0,0.16,0.49,0.21,0,0.49,0.03,0.33,0.53,0.63,0.39,0.27,0.41,0.04,0.4,0.36,0.45,0.45,0.36,0.46,0.64,0,0.44,0.61,0.48,0.06,0.18,0.43,0,0.45,0.58,0.52,0.4,0.4,0.39,0.08,1,0.77,0.72,0.61,0.63,0.84,0.89,0.47,0.52,0.5,0.59,0.99,0.65,0.67,0.49,0.62,0.87,0.86,0.51,0.66,0.73,0.65,1,0.66,0.65,0.59,0.61,0.9,0.8,0.38,0.75,0.76,0.71,1,0.68,0.64,0.58,0.67,0.95,0.79,0.59,0.63,0.58,0.65,1,0.73,0.69,0.58,0.62,0.98,0.71,0.46,0.51,0.6,0.78,0.93,0.57,0.48,0.43,0.65,0.98,0.68,0.55,0.73,0.73,0.92,0.92,0.71,0.67,0.59,0.57,1,0.64,0.53,0.93,0.8,0.94,0.88,0.77,0.75,0.71,0.67,0.92,0.76,0.49,0.55,0.49,0.93,1,0.9,0.24,0.44,0.42,1,0.52,0.16,0.18,0.68,1,0.73,0.49,0.79,0.8,0.85,1,0.59,0.78,0.9,0.86,1,0.82,0.8,0.65,0.43,0.87,1,0.52,0.71,0.93,0.89,1,0.68,0.29,0.69,0.55,0.59,0.49,0.25,0.18,0.05,0,0,0];
+      const SM = RMS.map((_, i) => {
+        let s = 0, n = 0;
+        for (let k = -2; k <= 2; k++) { const j = i + k; if (j >= 0 && j < RMS.length) { s += RMS[j]; n++; } }
+        return s / n;
+      });
+      function react(sel, t0, t1, base, amp) {
+        const a = Math.max(0, Math.round(t0 * 10));
+        const b = Math.min(SM.length - 1, Math.round(t1 * 10));
+        S(sel, { opacity: base + amp * SM[a] }, a / 10);
+        for (let i = a; i < b; i++) {
+          F(sel, { opacity: base + amp * SM[i] }, { opacity: base + amp * SM[i + 1], duration: 0.1, ease: "none" }, i / 10);
+        }
+      }
+      react("#hudWarm", 0, 22, 0.45, 0.55);
+      react("#glowCore1", 0, 3.7, 0.5, 0.5);
+      react("#glowCore2", 19.5, 22, 0.5, 0.5);
+
+      tl.set({}, {}, 22); // pad the timeline to the full 22s
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
