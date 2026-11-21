@@ -48,13 +48,44 @@ Servo servos[12];
 int currentAngles[12];
 int activeTargets[12];
 
-const int stepDelayMs = 50;                    // ~5% af MG996R fuld fart
+const int stepDelayMs = 50;                    // rejse sig: ~5% af MG996R fuld fart
+const int sitStepDelayMs = 25;                 // lægge sig: dobbelt så hurtigt som at rejse sig
 const unsigned long REAR_HEADSTART_MS = 3000;  // bagben leder med 3 sek
 const int SNAP_STAGGER_MS = 150;               // pause mellem servoer ved snap
 
 bool servosAttached = false;
 bool isStanding = false;
 bool poseKnown = false;
+
+// ---------- batteri (A8) ----------
+// 2S Li-ion (2 × 18650, 7,4 V) gennem en spændingsdeler med 2 × 10k: A8 ser halvdelen af batterispændingen.
+const int   BATTERY_PIN   = A8;
+const float DIVIDER_RATIO = 2.0;   // (10k + 10k) / 10k
+const float ADC_REF_V     = 5.0;   // Megaens 5 V. Kalibrér: sammenlign "Battery: x.xx V" i Serial Monitor med et multimeter
+const int   BATTERY_CELLS = 2;
+const unsigned long BATTERY_SAMPLE_MS = 100;   // én måling hvert 100 ms
+const unsigned long TELEMETRY_MS      = 3000;  // median + rapport til appen hvert 3. sek
+const unsigned long BATTERY_SETTLE_MS = 5000;  // vent efter en bevægelse, så spændingen når at rette sig
+const int   BATTERY_MAX_RISE = 2;              // stigninger på højst 2 %-point ignoreres (spændingen der retter sig)
+const int   MAX_SAMPLES   = 32;
+
+// Li-ion hvilespænding pr. celle -> procent (Li-ion er ikke lineær, så der interpoleres i en tabel)
+const int   CELL_POINTS = 11;
+const float CELL_V[CELL_POINTS]   = {3.30, 3.55, 3.65, 3.70, 3.75, 3.80, 3.85, 3.92, 4.00, 4.10, 4.20};
+const int   CELL_PCT[CELL_POINTS] = {0,    10,   20,   30,   40,   50,   60,   70,   80,   90,   100};
+
+int batterySamples[MAX_SAMPLES];
+int sampleCount = 0;
+unsigned long lastSampleMs = 0;
+unsigned long lastTelemetryMs = 0;
+int shownPercent = -1;      // værdien appen får
+int candidatePercent = -1;  // en ny værdi skal komme to gange i træk (6 sek) før den vises
+unsigned long restingSinceMs = 0; // hvornår robotten sidst blev færdig med en bevægelse
+
+// ---------- aktivitet (sendes til appen) ----------
+enum Activity { ACT_SITTING, ACT_STANDING_UP, ACT_STANDING, ACT_SITTING_DOWN };
+const char* activityNames[] = { "SITTING", "STANDING_UP", "STANDING", "SITTING_DOWN" };
+Activity activity = ACT_SITTING;
 
 // Rammeprotokol: <X>. Kun en hel ramme udløser en handling,
 // så elektrisk støj kan ikke få robotten til at bevæge sig.
@@ -78,6 +109,102 @@ void flushBluetooth() {
   frameLen = 0;
 }
 
+// ---------- batteri + status til appen ----------
+// Robot -> app bruger samme rammer: <B:72> = batteri 72 %, <A:STANDING> = hvad robotten laver.
+
+int medianOf(const int* values, int n) {
+  int sorted[MAX_SAMPLES];
+  for (int i = 0; i < n; i++) {
+    int v = values[i];
+    int j = i - 1;
+    while (j >= 0 && sorted[j] > v) { sorted[j + 1] = sorted[j]; j--; }
+    sorted[j + 1] = v;
+  }
+  return (n % 2) ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+}
+
+int cellPercent(float cellV) {
+  if (cellV <= CELL_V[0]) return 0;
+  if (cellV >= CELL_V[CELL_POINTS - 1]) return 100;
+  for (int i = 1; i < CELL_POINTS; i++) {
+    if (cellV < CELL_V[i]) {
+      float t = (cellV - CELL_V[i - 1]) / (CELL_V[i] - CELL_V[i - 1]);
+      return (int)(CELL_PCT[i - 1] + t * (CELL_PCT[i] - CELL_PCT[i - 1]) + 0.5);
+    }
+  }
+  return 100;
+}
+
+void sampleBattery() {
+  if (millis() - lastSampleMs < BATTERY_SAMPLE_MS) return;
+  lastSampleMs = millis();
+  if (sampleCount < MAX_SAMPLES) batterySamples[sampleCount++] = analogRead(BATTERY_PIN);
+}
+
+// Median af målingerne fra de sidste 3 sek -> procent. Medianen fjerner enkelte spikes,
+// og en ny procent skal ses to gange i træk før den vises, så tallet ikke hopper frem og tilbage.
+void updateBatteryPercent() {
+  if (sampleCount == 0) return;  // ingen nye målinger (robotten står op eller bevæger sig): behold sidste værdi
+  int raw = medianOf(batterySamples, sampleCount);
+  sampleCount = 0;
+  float volts = raw * ADC_REF_V / 1023.0 * DIVIDER_RATIO;
+  int pct = cellPercent(volts / BATTERY_CELLS);
+
+  // Batteriet aflades kun mens robotten kører. En lille stigning er bare spændingen der retter sig
+  // efter en bevægelse, så den ignoreres. Større stigninger (fx opladning) skal stadig ses to gange i træk.
+  if (shownPercent >= 0 && pct > shownPercent && pct - shownPercent <= BATTERY_MAX_RISE) pct = shownPercent;
+
+  int before = shownPercent;
+  if (shownPercent < 0 || pct == candidatePercent) shownPercent = pct;
+  candidatePercent = pct;
+
+  if (shownPercent != before) {
+    Serial.print("Battery: "); Serial.print(volts, 2);
+    Serial.print(" V = "); Serial.print(shownPercent); Serial.println(" %");
+  }
+}
+
+void sendTelemetry() {
+  if (shownPercent >= 0) {
+    Serial1.print("<B:"); Serial1.print(shownPercent); Serial1.print(">");
+  }
+  Serial1.print("<A:"); Serial1.print(activityNames[activity]); Serial1.print(">");
+}
+
+// Kaldes ofte – også inde i bevægelsesløkkerne, så appen får status mens robotten bevæger sig.
+void telemetryTick() {
+  // Batteriet måles kun når robotten ligger stille og har ligget i mindst 5 sek. Under bevægelse og mens den
+  // står op trækker servoerne strøm (de bærer vægten), så spændingen er lavere og tallet ville gå op og ned.
+  // Resten af tiden bliver den sidste værdi stående.
+  bool resting = activity == ACT_SITTING && millis() - restingSinceMs >= BATTERY_SETTLE_MS;
+  if (resting) sampleBattery();
+  if (millis() - lastTelemetryMs >= TELEMETRY_MS) {
+    lastTelemetryMs = millis();
+    updateBatteryPercent();
+    sendTelemetry();
+  }
+}
+
+void setActivity(Activity a) {
+  activity = a;
+  if (a == ACT_SITTING) restingSinceMs = millis();  // ventetiden før næste måling starter nu
+  else sampleCount = 0;                             // smid målinger fra en ufærdig periode væk
+  Serial.print("Activity: "); Serial.println(activityNames[a]);
+  sendTelemetry();  // send med det samme, så appen ikke venter op til 3 sek
+}
+
+// Første batterimåling ved opstart, så appen har et tal med det samme
+void primeBattery() {
+  for (int i = 0; i < MAX_SAMPLES; i++) {
+    batterySamples[i] = analogRead(BATTERY_PIN);
+    delay(5);
+  }
+  sampleCount = MAX_SAMPLES;
+  updateBatteryPercent();
+  lastTelemetryMs = millis();
+  restingSinceMs = millis();
+}
+
 bool stepGroupOnce(const int* group, int groupSize) {
   bool allDone = true;
   for (int i = 0; i < groupSize; i++) {
@@ -98,7 +225,7 @@ bool stepGroupOnce(const int* group, int groupSize) {
 
 void moveJointStaggered(const int lead[2], const int follow[2],
                         const int targets[12], const char* jointName,
-                        unsigned long headstartMs) {
+                        unsigned long headstartMs, int stepMs) {
   Serial.print("=== "); Serial.print(jointName); Serial.println(" ===");
   for (int i = 0; i < 2; i++) {
     activeTargets[lead[i]]   = targets[lead[i]];
@@ -108,7 +235,8 @@ void moveJointStaggered(const int lead[2], const int follow[2],
   unsigned long start = millis();
   while (millis() - start < headstartMs) {
     bool leadDone = stepGroupOnce(lead, 2);
-    delay(stepDelayMs);
+    delay(stepMs);
+    telemetryTick();
     if (leadDone) break;
   }
   // Fase B: follow-parret kommer med, begge kører til mål
@@ -117,7 +245,8 @@ void moveJointStaggered(const int lead[2], const int follow[2],
     bool a = stepGroupOnce(lead, 2);
     bool b = stepGroupOnce(follow, 2);
     allDone = a && b;
-    delay(stepDelayMs);
+    delay(stepMs);
+    telemetryTick();
   }
   delay(500);
 }
@@ -138,33 +267,41 @@ void snapToPose(const int pose[12]) {
 // ---------- behaviors ----------
 void standUp() {
   Serial.println(">> STAND UP");
-  if (!poseKnown || !isStanding) {
+  setActivity(ACT_STANDING_UP);
+  // Kun snap når positionen er ukendt. Efter opstart eller sitDown() ligger robotten allerede
+  // i layAngles (currentAngles passer), så et snap gav bare ~3,3 sek ventetid uden bevægelse.
+  if (!poseKnown) {
     snapToPose(layAngles);
     delay(1500);
   }
+  attachAll();
   // Rejs: top -> midt -> bund. Bagben leder forben med 3 sek mod at vælte bagover.
-  moveJointStaggered(topRear,    topFront,    standAngles, "TOP",    REAR_HEADSTART_MS);
-  moveJointStaggered(middleRear, middleFront, standAngles, "MIDDLE", REAR_HEADSTART_MS);
-  moveJointStaggered(bottomRear, bottomFront, standAngles, "BOTTOM", REAR_HEADSTART_MS);
+  moveJointStaggered(topRear,    topFront,    standAngles, "TOP",    REAR_HEADSTART_MS, stepDelayMs);
+  moveJointStaggered(middleRear, middleFront, standAngles, "MIDDLE", REAR_HEADSTART_MS, stepDelayMs);
+  moveJointStaggered(bottomRear, bottomFront, standAngles, "BOTTOM", REAR_HEADSTART_MS, stepDelayMs);
   isStanding = true;
   Serial.println(">> STAND complete");
+  setActivity(ACT_STANDING);
 }
 
 void sitDown() {
   Serial.println(">> SIT / LAY DOWN");
+  setActivity(ACT_SITTING_DOWN);
   if (!poseKnown) {
     snapToPose(layAngles);
     isStanding = false;
     Serial.println(">> SIT (snapped, pose was unknown)");
+    setActivity(ACT_SITTING);
     return;
   }
   attachAll();
   // Omvendt rækkefølge: bund -> midt -> top. Forben leder, så bagenden sænkes sidst.
-  moveJointStaggered(bottomFront, bottomRear, layAngles, "BOTTOM", REAR_HEADSTART_MS);
-  moveJointStaggered(middleFront, middleRear, layAngles, "MIDDLE", REAR_HEADSTART_MS);
-  moveJointStaggered(topFront,    topRear,    layAngles, "TOP",    REAR_HEADSTART_MS);
+  moveJointStaggered(bottomFront, bottomRear, layAngles, "BOTTOM", REAR_HEADSTART_MS, sitStepDelayMs);
+  moveJointStaggered(middleFront, middleRear, layAngles, "MIDDLE", REAR_HEADSTART_MS, sitStepDelayMs);
+  moveJointStaggered(topFront,    topRear,    layAngles, "TOP",    REAR_HEADSTART_MS, sitStepDelayMs);
   isStanding = false;
   Serial.println(">> SIT complete");
+  setActivity(ACT_SITTING);
 }
 
 // ---------- command handling ----------
@@ -215,11 +352,14 @@ void setup() {
   Serial.println("Boot: holder sit-position...");
   snapToPose(layAngles);
   isStanding = false;
+  activity = ACT_SITTING;
 
+  primeBattery();
   flushBluetooth();
   Serial.println("Klar. Venter på kommandoer fra appen...");
 }
 
 void loop() {
   readBluetooth();
+  telemetryTick();
 }
